@@ -43,11 +43,26 @@ public class ImagePixelTests {
 		Assert.Equal([1, 2, 3], image.GetRgbData()[6..]);
 	});
 
+	// wxImage::SetData makes the image's data anew, without its alpha, which is set again.
+	[Fact]
+	public Task KeepsTheAlphaWhenTheColorsAreSet() => Gui.Run(() => {
+		using Image image = new(new Size(2, 1), new byte[6], [10, 200]);
+		byte[] rgb = [1, 2, 3, 4, 5, 6];
+		image.SetRgbData(rgb);
+		Assert.True(image.HasAlpha);
+		Assert.Equal([10, 200], image.GetAlphaData());
+		Assert.Equal(rgb, image.GetRgbData());
+		Assert.Equal((byte)200, image.GetAlpha(new Point(1, 0)));
+	});
+
 	[Fact]
 	public Task RefusesBytesOfTheWrongLength() => Gui.Run(() => {
 		Assert.Throws<ArgumentException>(() => new Image(new Size(2, 2), new byte[11]));
 		Assert.Throws<ArgumentException>(() => new Image(new Size(2, 2), new byte[12], new byte[3]));
 		Assert.Throws<ArgumentOutOfRangeException>(() => new Image(new Size(0, 2), ReadOnlySpan<byte>.Empty));
+		// Sizes whose bytes are more than a span holds, or than an int or a long counts.
+		Assert.Throws<ArgumentException>(() => new Image(new Size(100_000, 100_000), new byte[3]));
+		Assert.Throws<ArgumentException>(() => new Image(new Size(int.MaxValue, int.MaxValue), new byte[3], new byte[1]));
 		using Image image = new(new Size(2, 1));
 		Assert.Throws<ArgumentException>(() => image.SetRgbData(new byte[5]));
 		Assert.Throws<ArgumentException>(() => image.SetAlphaData(new byte[3]));

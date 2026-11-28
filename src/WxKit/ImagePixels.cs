@@ -20,7 +20,7 @@ public unsafe partial class Image {
 	/// <summary>A copy of the pixels' colors, three bytes for each pixel, red, green, and blue, row by row from the top left. Wraps GetData.</summary>
 	public byte[] GetRgbData() {
 		WxkObject* native = Native;
-		int length = checked(PixelCount(native) * 3);
+		int length = ArrayLength(PixelCount(native), 3);
 		byte* data = WxKitNative.ImageGetData(native);
 		return data is null ? new byte[length] : new ReadOnlySpan<byte>(data, length).ToArray();
 	}
@@ -28,7 +28,7 @@ public unsafe partial class Image {
 	/// <summary>Sets every pixel's color, from three bytes for each pixel, red, green, and blue, row by row from the top left. Wraps SetData.</summary>
 	public void SetRgbData(ReadOnlySpan<byte> rgb) {
 		WxkObject* native = Native;
-		CheckLength(rgb, checked(PixelCount(native) * 3), nameof(rgb));
+		CheckLength(rgb, PixelCount(native), 3, nameof(rgb));
 		fixed (byte* bytes = rgb) WxKitNative.ImageSetData(native, bytes);
 	}
 
@@ -36,7 +36,7 @@ public unsafe partial class Image {
 	public byte[]? GetAlphaData() {
 		WxkObject* native = Native;
 		byte* data = WxKitNative.ImageGetAlphaData(native);
-		return data is null ? null : new ReadOnlySpan<byte>(data, PixelCount(native)).ToArray();
+		return data is null ? null : new ReadOnlySpan<byte>(data, ArrayLength(PixelCount(native), 1)).ToArray();
 	}
 
 	/// <summary>
@@ -45,25 +45,29 @@ public unsafe partial class Image {
 	/// </summary>
 	public void SetAlphaData(ReadOnlySpan<byte> alpha) {
 		WxkObject* native = Native;
-		CheckLength(alpha, PixelCount(native), nameof(alpha));
+		CheckLength(alpha, PixelCount(native), 1, nameof(alpha));
 		fixed (byte* bytes = alpha) WxKitNative.ImageSetAlphaData(native, bytes);
 	}
 
 	private static WxkObject* CreateNative(Size size, ReadOnlySpan<byte> rgb, ReadOnlySpan<byte> alpha) {
 		Application.VerifyAccess();
 		if (size.Width <= 0 || size.Height <= 0) throw new ArgumentOutOfRangeException(nameof(size), size, "An image needs a width and a height of at least one pixel.");
-		int pixels = checked(size.Width * size.Height);
-		CheckLength(rgb, checked(pixels * 3), nameof(rgb));
-		if (!alpha.IsEmpty) CheckLength(alpha, pixels, nameof(alpha));
+		long pixels = (long)size.Width * size.Height;
+		CheckLength(rgb, pixels, 3, nameof(rgb));
+		if (!alpha.IsEmpty) CheckLength(alpha, pixels, 1, nameof(alpha));
 		fixed (byte* colors = rgb)
 		fixed (byte* opacity = alpha) {
 			return WxKitNative.ImageNewData(size.Width, size.Height, colors, alpha.IsEmpty ? null : opacity);
 		}
 	}
 
-	private static int PixelCount(WxkObject* native) => checked(WxKitNative.ImageGetWidth(native) * WxKitNative.ImageGetHeight(native));
+	// As a long, since an image's pixels can be more than an int counts.
+	private static long PixelCount(WxkObject* native) => (long)WxKitNative.ImageGetWidth(native) * WxKitNative.ImageGetHeight(native);
 
-	private static void CheckLength(ReadOnlySpan<byte> bytes, int expected, string name) {
-		if (bytes.Length != expected) throw new ArgumentException($"There are {bytes.Length} bytes, and the image needs {expected}.", name);
+	// Divides rather than multiplies, since a large image's bytes can be more than a long counts.
+	private static void CheckLength(ReadOnlySpan<byte> bytes, long pixels, int bytesPerPixel, string name) {
+		if (bytes.Length % bytesPerPixel != 0 || bytes.Length / bytesPerPixel != pixels) throw new ArgumentException($"There are {bytes.Length} bytes, and the image needs {bytesPerPixel} for each of its {pixels} pixels.", name);
 	}
+
+	private static int ArrayLength(long pixels, int bytesPerPixel) => pixels <= Array.MaxLength / bytesPerPixel ? (int)(pixels * bytesPerPixel) : throw new InvalidOperationException($"The image's {pixels} pixels need more bytes than an array holds.");
 }
