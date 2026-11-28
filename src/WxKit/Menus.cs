@@ -63,7 +63,7 @@ public sealed unsafe class Menu : EvtHandler, IDisposable {
 
 	/// <summary>The item with an id, on this menu or in one of its submenus, or null when there is none.</summary>
 	public MenuItem? FindItem(int id) {
-		WxkMenuItem* found = WxKitNative.MenuFindItemInt(Native, id);
+		WxkMenuItem* found = WxKitNative.MenuFindItem(Native, id);
 		return found is null ? null : ItemOf(found);
 	}
 
@@ -76,10 +76,11 @@ public sealed unsafe class Menu : EvtHandler, IDisposable {
 	public MenuItem? FindItem(string label) {
 		ArgumentNullException.ThrowIfNull(label);
 		WxkMenu* native = Native;
-		int id;
-		fixed (char* text = label) id = WxKitNative.MenuFindItemString(native, text, NativeString.Length(label));
-		// wxNOT_FOUND, -1, when no item has the label.
-		return id == -1 ? null : FindItem(id);
+		WxkMenuItem* found;
+		// The shim searches as wxMenu::FindItem does, but gives the item rather than its id, which
+		// other items can share.
+		fixed (char* text = label) found = WxKitNative.MenuFindItemByLabel(native, text, NativeString.Length(label));
+		return found is null ? null : ItemOf(found);
 	}
 
 	// The object for an item of this menu, the same one each time.

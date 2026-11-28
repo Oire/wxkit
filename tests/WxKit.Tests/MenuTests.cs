@@ -56,6 +56,23 @@ public class MenuTests {
 		Assert.Same(open, bar.GetMenu(0)!.Items[0]);
 	});
 
+	// wxWidgets lets items share an id, so a label finds its own item, not the first with its id.
+	[Fact]
+	public Task FindsAnItemByLabelAmongItemsThatShareItsId() => Gui.Run(() => {
+		using Menu menu = new();
+		MenuItem first = menu.Append(1000, "&First");
+		Menu more = new();
+		MenuItem second = more.Append(1000, "&Second");
+		MenuItem submenu = menu.AppendSubMenu(more, "&More");
+		MenuItem third = menu.Append(1000, "&Third");
+		Assert.Same(first, menu.FindItem("First"));
+		Assert.Same(second, menu.FindItem("Second"));
+		Assert.Same(more, menu.FindItem("Second")!.Menu);
+		Assert.Same(submenu, menu.FindItem("More"));
+		Assert.Same(third, menu.FindItem("&Third"));
+		Assert.Same(first, menu.FindItem(1000));
+	});
+
 	[Fact]
 	public Task EnablesChecksAndRelabelsItems() => Gui.WithFrame(frame => {
 		Menu menu = new();
