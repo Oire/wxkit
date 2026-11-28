@@ -61,6 +61,26 @@ public class ImageStreamTests {
 		}
 	});
 
+	// No test adds the JPEG handler either, but on Linux, wxGTK saves a bitmap through gdk-pixbuf
+	// first, which writes JPEG itself. An image has no such way.
+	[Fact]
+	public Task SavesABitmapThroughGdkPixbufOnLinux() => Gui.Run(() => {
+		string folder = Directory.CreateTempSubdirectory("wxkit-save-").FullName;
+		try {
+			string bitmapFile = Path.Combine(folder, "bitmap.jpg");
+			string imageFile = Path.Combine(folder, "image.jpg");
+			using Image image = Pattern();
+			using Bitmap bitmap = new(image);
+			Assert.Equal(OperatingSystem.IsLinux(), bitmap.SaveFile(bitmapFile, BitmapType.Jpeg));
+			Assert.Equal(OperatingSystem.IsLinux(), File.Exists(bitmapFile));
+			if (OperatingSystem.IsLinux()) Assert.Equal(new byte[] { 0xFF, 0xD8 }, File.ReadAllBytes(bitmapFile)[..2]);
+			Assert.False(image.SaveFile(imageFile, BitmapType.Jpeg));
+			Assert.False(File.Exists(imageFile));
+		} finally {
+			Directory.Delete(folder, recursive: true);
+		}
+	});
+
 	[Fact]
 	public Task SavesABmpWithoutAHandler() => Gui.Run(() => {
 		using Image original = Pattern();

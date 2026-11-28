@@ -27,8 +27,10 @@ public unsafe partial class Bitmap {
 
 	/// <summary>
 	/// Saves the bitmap to a file in a format whose handler was added, such as with
-	/// <see cref="Image.AddPngHandler"/>, and returns whether it could. BMP needs no handler.
-	/// Without the handler, the file isn't created, or changed when it is there.
+	/// <see cref="Image.AddPngHandler"/>, and returns whether it could. BMP needs no handler, and
+	/// on Linux, neither does a format GTK's gdk-pixbuf writes, such as PNG, JPEG, TIFF, or ICO,
+	/// which the bitmap is saved through first. Without either, the file isn't created, or changed
+	/// when it is there.
 	/// </summary>
 	public bool SaveFile(string fileName, BitmapType type) {
 		ArgumentNullException.ThrowIfNull(fileName);
